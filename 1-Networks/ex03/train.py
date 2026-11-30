@@ -51,6 +51,7 @@ def start_train(epochs, points):
     optimizer = torch.optim.SGD(model.parameters(), lr=0.1)
 
     for epoch in range(epochs + 1):
+        model.train()
         loss = one_step(model, x_train, y_train, loss_fn, optimizer)
         if epoch % 10 == 0:
             print(f"Epoch {epoch} | loss: {loss:.4f}")
