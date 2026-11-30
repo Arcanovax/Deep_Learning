@@ -1,8 +1,10 @@
 from dataloader import start_train
+import torch
 
 
 def main():
-    start_train(60, 100)
+    torch.manual_seed(5)
+    start_train(30, 100, 20)
 
 
 if __name__ == "__main__":

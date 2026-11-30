@@ -1,14 +1,16 @@
 
 import torch
-from torch.utils.data import Dataset, DataLoader
+from torch.utils.data import Dataset, DataLoader, random_split
 
 
 class MLP(torch.nn.Module):
-    def __init__(self, in_features: int, hidden: int, out_features: int):
+    def __init__(self, in_features: int, hidden: int,
+                 out_features: int, drop=0.2):
         super().__init__()
         self.net = torch.nn.Sequential(
             torch.nn.Linear(in_features=in_features, out_features=hidden),
             torch.nn.ReLU(),
+            torch.nn.Dropout(drop),
             torch.nn.Linear(in_features=hidden, out_features=out_features)
         )
 
@@ -48,22 +50,37 @@ class Gaussian_blobs(Dataset):
         return self.x[idx], self.y[idx]
 
 
-def get_train_and_validation(ratio, x, y):
-    split = int(ratio * len(x))
-    x_train, y_train = x[:split], y[:split]
-    x_val, y_val = x[split:], y[split:]
-    return x_train, y_train, x_val, y_val
+def get_train_and_validation(ratio, dataset):
+    split = int(ratio * len(dataset))
+    train_set, val_set = random_split(dataset, [split, len(dataset) - split])
+    return train_set, val_set
 
 
-def start_train(epochs, points):
+def get_accuracy(model, loader):
+    model.eval()
+    correct, total = 0, 0
+    for x, y in loader:
+        correct += (model(x).argmax(dim=1) == y).sum().item()
+        total += len(y)
+    return correct / total
+
+
+def start_train(epochs, points, batch_size):
     dataset = Gaussian_blobs(points)
-    dataloader = DataLoader(dataset, batch_size=10, shuffle=True)
-    loss_fn = torch.nn.CrossEntropyLoss()
-    optimizer = torch.optim.SGD(model.parameters(), lr=0.1)
+
+    train_set, val_set = get_train_and_validation(0.8, dataset)
+    train_loader = DataLoader(train_set, batch_size=batch_size, shuffle=True)
+    val_loader = DataLoader(val_set, batch_size=batch_size)
+    print(f"Batches per epoch: {len(train_loader)}")
+
     model = MLP(2, 8, 2)
-    for coords, types in dataloader:
-        print(f"{coords} is in {types}")
+    loss_fn = torch.nn.CrossEntropyLoss()
+    optimizer = torch.optim.SGD(model.parameters(), lr=0.1, weight_decay=1e-3)
 
+    for _ in range(epochs):
+        model.train()
+        for coords, types in train_loader:
+            one_step(model, coords, types, loss_fn, optimizer)
 
-
-
+    print(f"Final train accuracy: {get_accuracy(model, train_loader):.2f}")
+    print(f"Final validation accuracy: {get_accuracy(model, val_loader):.2f}")
